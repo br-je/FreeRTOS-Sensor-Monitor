@@ -1,0 +1,14 @@
+# Compiled files
+*.exe
+*.obj
+*.o
+*.pdb
+*.ilk
+heartbeat
+
+# Editor configuration
+.vscode/
+.vs/
+
+# Build directories
+build/
