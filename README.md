@@ -1,26 +1,109 @@
-# FreeRTOS sensor monitor • First task
+# FreeRTOS Sensor Monitor
 
-Open main.c in your editor. The heartbeat is the only application task. The scheduler also creates an idle task.
+A real-time sensor monitoring simulation developed in C using
+FreeRTOS to investigate task scheduling, inter-task communication
+and sensor data acquisition.
 
-## Windows with Visual Studio Build Tools
+The project explores how an RTOS can manage independent workloads,
+separate data acquisition from processing and respond to delayed
+sensor readings.
 
-Use Visual Studio 2022 or newer with the Desktop development with C++ workload. VS Code alone does not include the compiler. Open the x64 Native Tools Command Prompt from Start. In the folder containing main.c run:
+## System Architecture
 
-    run.cmd
+```mermaid
+flowchart TD
+    A[Temperature Sensor Task] -->|xQueueSend| B[FreeRTOS Queue]
+    B -->|xQueueReceive| C[Processing Task]
+    C --> D[Temperature Output]
+    C --> E[Timeout Detection]
+    F[Heartbeat Task] --> G[System Activity Output]
+```
 
-## Linux or Ubuntu under WSL
+## Task Configuration
 
-If GCC is missing, run sudo apt update and then sudo apt install build-essential.
-From the extracted project folder run:
+| Task | Priority | Execution period | Function |
+|---|---|---|---|
+| Heartbeat | 1 | 250 ms | Indicates system activity |
+| Temperature Sensor | 2 | 1000 ms | Generates simulated temperature readings |
+| Processing | 1 | Event-driven | Receives readings and detects timeouts |
 
-    bash run.sh
+The scheduler operates at a configured tick frequency of 1000 Hz,
+providing a nominal timing resolution of 1 ms.
 
-## Experiment
+## Implementation
 
-Stop with Ctrl+C. Change PERIOD_MS from 1000 to 250 in main.c and run the same command again. At 100 ticks per second the expected gap changes from 100 to 25 ticks. Compare consecutive lines. Desktop scheduling can introduce jitter. These readings are kernel ticks, not a hardware timing benchmark.
+The application implements a producer-consumer architecture using
+a FreeRTOS queue with a capacity of five integer readings.
 
-xTaskCreate registers the task. vTaskStartScheduler starts scheduling. xTaskDelayUntil updates lastWake and waits for the next planned release, so small delays need not accumulate.
+The sensor task generates simulated temperatures between 20°C
+and 30°C and sends them to the queue without blocking.
 
-## Source
+The processing task waits for incoming readings using
+`xQueueReceive()`, with a two-second timeout to detect delayed
+or missing data.
 
-The kernel folder contains selected source files and headers from https://github.com/FreeRTOS/FreeRTOS-Kernel/tree/V11.2.0 including the Windows and POSIX ports and heap_4. See kernel/LICENSE.md. The build uses only the port for your platform.
+Periodic execution is implemented using `xTaskDelayUntil()` to
+maintain consistent scheduling intervals.
+
+## Testing and Observations
+
+| Test | Method | Observation |
+|---|---|---|
+| Tick frequency | Increased tick rate from 100 Hz to 1000 Hz | Heartbeat period remained constant while tick count increased |
+| Task priorities | Reversed sensor and heartbeat priorities | Higher-priority task executed first when both were ready |
+| Task starvation | Removed the higher-priority task's delay | Lower-priority heartbeat was prevented from executing |
+| Queue timeout | Increased sensor period to 3000 ms | Processing task detected missing readings after 2000 ms |
+| Recovery | Allowed subsequent sensor readings to arrive | Processing resumed without restarting the scheduler |
+
+## Development Environment
+
+- C
+- FreeRTOS Kernel V11.2.0
+- Visual Studio Code
+- Microsoft Visual C++ (MSVC)
+- Windows x64 Simulator
+
+## Building and Running
+
+### Windows
+
+Requires Visual Studio Build Tools with the Desktop development
+with C++ workload.
+
+Open the x64 Native Tools Command Prompt, navigate to the
+repository directory and execute:
+
+```cmd
+run.cmd
+```
+
+### Linux / WSL
+
+Requires GCC and POSIX threads.
+
+```bash
+bash run.sh
+```
+
+Press Ctrl+C to terminate execution.
+
+## Limitations
+
+Sensor readings are simulated. Desktop operating system scheduling
+can introduce timing jitter, so observed timings should not be
+interpreted as hardware real-time performance measurements.
+
+## Planned Improvements
+
+- Moving average filtering
+- Sensor fault detection
+- Queue overflow analysis
+- Execution timing and performance measurements
+
+## Third-party Software
+
+This repository includes selected source files from the
+[FreeRTOS Kernel V11.2.0](https://github.com/FreeRTOS/FreeRTOS-Kernel/tree/V11.2.0),
+distributed under the MIT licence.
+
+See [kernel/LICENSE.md](kernel/LICENSE.md) for details.
